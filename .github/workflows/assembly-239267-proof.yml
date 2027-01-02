@@ -1,0 +1,54 @@
+name: Foreground assembly proof
+on:
+  push:
+    branches: [proof/239267-assembly-393385e]
+permissions:
+  contents: read
+jobs:
+  released-engine:
+    if: github.repository == 'sahilsatralkar/openclaw'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Prepare the tested revision in a disposable directory
+        run: |
+          set -euo pipefail
+          rev=393385e4aac49d73b495e793a4280c347e32fce9
+          git diff --exit-code "$rev" HEAD -- src/agents extensions/codex/src/app-server/run-attempt-prompt.ts
+          echo "OpenClaw revision $rev"
+          root="$RUNNER_TEMP/assembly"
+          mkdir -p "$root"
+          git archive "$rev" | tar -x -C "$root"
+          cp src/gateway/foreground-assembly-239267.test.ts "$root/src/gateway/"
+          docker pull node:24-bookworm
+          docker run --rm -u "$(id -u):$(id -g)" -v "$root:/work" -w /work -e HOME=/tmp/home node:24-bookworm bash -euc '
+            mkdir -p "$HOME"
+            npm install --prefix /tmp/toolchain --ignore-scripts --no-audit --no-fund pnpm@12.15.0
+            export PATH="/tmp/toolchain/node_modules/.bin:$PATH"
+            pnpm install --frozen-lockfile --reporter=append-only
+            mkdir -p .assembly-proof
+            cp -a /tmp/toolchain .assembly-proof/toolchain
+          '
+      - name: Verify the npm distribution without running its code
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/assembly/.assembly-proof"
+          curl -fsSL --retry 2 'https://registry.npmjs.org/@martian-engineering/lossless-claw/-/lossless-claw-1.4.0.tgz' -o release.tgz
+          echo '94a9cd6bac020d732b015b4dfd5072ab139f57fec22cf5453f0a883fa7202627e91410a8e1af2ec692af3498dd98d7f7c235fbe8ad444b02457f24523d7a1f60  release.tgz' | sha512sum --check
+          echo 'Lossless Claw 1.4.0 npm archive verified'
+      - name: Exercise the plugin offline with synthetic history and a loopback provider
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 1024 \
+            -u "$(id -u):$(id -g)" -v "$RUNNER_TEMP/assembly:/work" -w /work -e HOME=/tmp/home -e OPENCLAW_GATEWAY_PROJECT_SHARDS=0 -e OPENCLAW_VITEST_RUNTIME=node node:24-bookworm bash -euc '
+              mkdir -p "$HOME" .assembly-proof/lossless
+              export PATH="/work/.assembly-proof/toolchain/node_modules/.bin:$PATH"
+              tar -xzf .assembly-proof/release.tgz --strip-components=1 -C .assembly-proof/lossless
+              node scripts/run-vitest.mjs src/gateway/foreground-assembly-239267.test.ts --maxWorkers=1 --pool=forks >/tmp/results 2>&1 || status=$?
+              cat /tmp/results
+              exit "${status:-0}"
+            ' 2>&1 | python3 -u .github/assembly-trace.py
