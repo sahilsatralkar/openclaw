@@ -1,8 +1,8 @@
 import json
 import sys
 
-keys = set("mode stage host rows postTool hasHost deadlineSec n afterTool elapsedMs nonempty normal progress active deadlineFixed atDeadline cancelled latencyMs callerStillLive summaries answers tools returned status tag correctVersion compaction".split())
-names = set("stop outer tool reply assemble assembled openclaw-embedded summary-request answer-request summary-finished summary-rejected summary-connection-closed settled pass release plugin-event error ok timeout aborted completed execution_deadline semantic_stall none bootstrap missing disabled unavailable skipped lock backoff failed denied".split())
+keys = set("current hasTools settled maintenance afterTurn commit background calls starts mode stage host rows postTool hasHost deadlineSec n afterTool elapsedMs nonempty normal progress active deadlineFixed atDeadline cancelled latencyMs callerStillLive summaries answers tools returned status tag correctVersion compaction".split())
+names = set("closed codex assembling other-request stop outer tool reply assemble assembled openclaw-embedded summary-request answer-request summary-finished summary-rejected summary-connection-closed settled pass release plugin-event error ok timeout aborted completed execution_deadline semantic_stall none bootstrap missing disabled unavailable skipped lock backoff failed denied".split())
 names.update(("transcript delta","assembly pressure","foreground compaction","no candidate","not found","no canonical reduction"))
 modes = set()
 for line in sys.stdin:
@@ -20,5 +20,5 @@ for line in sys.stdin:
             if marker in line:
                 print("Runner", marker)
                 break
-if modes != {"stop","outer","tool","reply"}:
+if modes != {"stop","outer","tool","reply","codex"}:
     sys.exit("Some scenarios did not complete")

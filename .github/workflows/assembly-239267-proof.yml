@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 6
       - name: Prepare the tested revision in a disposable directory
         run: |
           set -euo pipefail
@@ -24,6 +24,7 @@ jobs:
           mkdir -p "$root"
           git archive "$rev" | tar -x -C "$root"
           cp src/gateway/foreground-assembly-239267.test.ts "$root/src/gateway/"
+          cp extensions/codex/src/app-server/run-attempt.foreground-summary.test.ts "$root/extensions/codex/src/app-server/"
           docker pull node:24-bookworm
           docker run --rm -u "$(id -u):$(id -g)" -v "$root:/work" -w /work -e HOME=/tmp/home node:24-bookworm bash -euc '
             mkdir -p "$HOME"
@@ -49,6 +50,7 @@ jobs:
               export PATH="/work/.assembly-proof/toolchain/node_modules/.bin:$PATH"
               tar -xzf .assembly-proof/release.tgz --strip-components=1 -C .assembly-proof/lossless
               node scripts/run-vitest.mjs src/gateway/foreground-assembly-239267.test.ts --maxWorkers=1 --pool=forks >/tmp/results 2>&1 || status=$?
+              node scripts/run-vitest.mjs extensions/codex/src/app-server/run-attempt.foreground-summary.test.ts --maxWorkers=1 --pool=forks >>/tmp/results 2>&1 || status=$?
               cat /tmp/results
               exit "${status:-0}"
             ' 2>&1 | python3 -u .github/assembly-trace.py
