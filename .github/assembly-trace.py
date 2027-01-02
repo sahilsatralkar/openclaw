@@ -6,6 +6,10 @@ names = set("closed codex assembling other-request stop outer tool reply assembl
 names.update(("transcript delta","assembly pressure","foreground compaction","no candidate","not found","no canonical reduction"))
 modes = set()
 for line in sys.stdin:
+    if "✓" in line:
+        for case in ("runner stops before the inbox write", "runner stops after the inbox write", "queued webhook after a transcript hook", "stops before the first prompt reader"):
+            if case in line:
+                print("Runner passed", case)
     if line.startswith("TRACE239267 "):
         try:
             fields = json.loads(line.split(" ",1)[1])

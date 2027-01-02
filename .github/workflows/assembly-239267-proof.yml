@@ -17,8 +17,8 @@ jobs:
       - name: Prepare the tested revision in a disposable directory
         run: |
           set -euo pipefail
-          rev=393385e4aac49d73b495e793a4280c347e32fce9
-          git diff --exit-code "$rev" HEAD -- src/agents extensions/codex/src/app-server/run-attempt-prompt.ts
+          rev=3206373965366cf1a6ad1331b3d85a9915304ad2
+          git diff --exit-code "$rev" HEAD -- src/agents src/auto-reply src/infra extensions/codex/src/app-server/run-attempt-prompt.ts
           echo "OpenClaw revision $rev"
           root="$RUNNER_TEMP/assembly"
           mkdir -p "$root"
@@ -48,6 +48,8 @@ jobs:
             -u "$(id -u):$(id -g)" -v "$RUNNER_TEMP/assembly:/work" -w /work -e HOME=/tmp/home -e OPENCLAW_GATEWAY_PROJECT_SHARDS=0 -e OPENCLAW_VITEST_RUNTIME=node node:24-bookworm bash -euc '
               mkdir -p "$HOME" .assembly-proof/lossless
               export PATH="/work/.assembly-proof/toolchain/node_modules/.bin:$PATH"
+              node scripts/run-vitest.mjs src/auto-reply/reply/session-event-automation-result.test.ts src/agents/embedded-agent-runner/run/attempt-history-prepare.test.ts --maxWorkers=1 --pool=forks -t "delivers a one-shot webhook once|queued webhook after|stops before the first prompt reader" >/tmp/notice 2>&1 || status=$?
+              cat /tmp/notice
               tar -xzf .assembly-proof/release.tgz --strip-components=1 -C .assembly-proof/lossless
               node scripts/run-vitest.mjs src/gateway/foreground-assembly-239267.test.ts --maxWorkers=1 --pool=forks >/tmp/results 2>&1 || status=$?
               node scripts/run-vitest.mjs extensions/codex/src/app-server/run-attempt.foreground-summary.test.ts --maxWorkers=1 --pool=forks >>/tmp/results 2>&1 || status=$?

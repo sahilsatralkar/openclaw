@@ -84,6 +84,7 @@ for (const mode of cases)
             return;
           }
 
+          if (mode === "reply" && summaries <= 3) await delay(126000);
           return (
             "Context summary " +
             summaries +
@@ -348,7 +349,10 @@ for (const mode of cases)
       if (mode === "tool") expect(postTool).toBe(true);
       if (!abortCase) expect(result.status).toBe("ok");
       expect(summaries).toBeGreaterThanOrEqual(mode === "reply" ? 3 : 1);
-      if (mode === "reply") await delay(2000);
+      if (mode === "reply") {
+        expect(Date.now() - started).toBeGreaterThan(360000);
+        await delay(2000);
+      }
       trace("pass");
     } finally {
       clearTimeout(timer);
